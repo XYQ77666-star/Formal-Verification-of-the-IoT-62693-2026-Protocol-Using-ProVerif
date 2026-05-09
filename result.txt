@@ -1,0 +1,174 @@
+Linear part:
+dh(a,pk(b)) = dh(b,pk(a))
+Completing equations...
+Completed equations:
+dh(a,pk(b)) = dh(b,pk(a))
+Convergent part:
+Rep(b,GenT(b)) = GenD(b)
+checkF(Astar,Dui,p,T,alpha,X,Cstar,makeF(Astar,Dui,p,T,alpha,X,Cstar,du)) = ok
+checkV(shared,Dui,Y,p,T,CT2,makeV(shared,Dui,Y,p,T,CT2)) = ok
+Completing equations...
+Completed equations:
+checkV(shared,Dui,Y,p,T,CT2,makeV(shared,Dui,Y,p,T,CT2)) = ok
+checkF(Astar,Dui,p,T,alpha,X,Cstar,makeF(Astar,Dui,p,T,alpha,X,Cstar,du)) = ok
+Rep(b,GenT(b)) = GenD(b)
+Process 0 (that is, the initial process):
+(
+    {1}!
+    {2}in(c_reg, uid: id);
+    {3}new aui: scalar;
+    {4}let Aui: point = pk(aui) in
+    {5}let Cui: bitstring = cred(uid,Aui,skT) in
+    {6}let deltai: delta = GenD(Bioi) in
+    {7}let taui: tau = GenT(Bioi) in
+    {8}let Bui: bitstring = senc(Cui,delta_key(deltai)) in
+    {9}out(c_reg, (Aui,Bui,taui))
+) | (
+    {10}!
+    {11}out(c_reg, IDi);
+    {12}in(c_reg, (Aui_1: point,Bui_1: bitstring,taui_1: tau));
+    {13}let deltai_1: delta = Rep(Bioi,taui_1) in
+    {14}let Cui_1: bitstring = sdec(Bui_1,delta_key(deltai_1)) in
+    {15}new PIDi: pid;
+    {16}new dui: scalar;
+    {17}new x: scalar;
+    {18}new T1: timestamp;
+    {19}let Astar: point = transA(Aui_1,IDi,PIDi) in
+    {20}let Cstar: bitstring = transC(Cui_1,IDi,PIDi) in
+    {21}let Dui: point = pk(dui) in
+    {22}let alpha: bucket = H_short(Wi) in
+    {23}let X: point = makeX(x,Wi) in
+    {24}let Fui: bitstring = makeF(Astar,Dui,PIDi,T1,alpha,X,Cstar,dui) in
+    {25}let k_ct1: key = H_msg(pack_ct1(dh(dui,pk(skS)),T1,alpha,X)) in
+    {26}let CT1: bitstring = senc(pid_to_bits(PIDi),k_ct1) in
+    {27}event user_begin(PIDi,Wi);
+    {28}out(c, (Astar,Dui,Fui,CT1,alpha,X,T1));
+    {29}in(c, (Vi: bitstring,CT2: bitstring,Y: point,T2: timestamp));
+    {30}let sharedU: point = dh(dui,Y) in
+    {31}if (checkV(sharedU,Dui,Y,PIDi,T2,CT2,Vi) = ok) then
+    {32}let keyU: key = qkey(X,Y,Wi) in
+    {33}let DP: report = rdec(CT2,PRG(keyU)) in
+    {34}event user_accept_server(PIDi,Wi,DP)
+) | (
+    {35}!
+    {36}in(c, (Astar_1: point,Dui_1: point,Fui_1: bitstring,CT1_1: bitstring,alpha_1: bucket,X_1: point,T1_1: timestamp));
+    {37}let k_ct1_1: key = H_msg(pack_ct1(dh(skS,Dui_1),T1_1,alpha_1,X_1)) in
+    {38}let PIDbits: bitstring = sdec(CT1_1,k_ct1_1) in
+    {39}let PIDrec: pid = bits_to_pid(PIDbits) in
+    {40}let Cstar_rec: bitstring = transC(cred(IDi,Astar_1,skT),IDi,PIDrec) in
+    {41}if (checkF(Astar_1,Dui_1,PIDrec,T1_1,alpha_1,X_1,Cstar_rec,Fui_1) = ok) then
+    {42}event server_accept_user(PIDrec,Wi);
+    {43}new y: scalar;
+    {44}new T2_1: timestamp;
+    {45}let Y_1: point = pk(y) in
+    {46}let keyS: key = qkey(X_1,Y_1,Wi) in
+    {47}let CT2_1: bitstring = renc(Dj,PRG(keyS)) in
+    {48}event server_begin(PIDrec,Wi);
+    {49}let sharedS: point = dh(y,Dui_1) in
+    {50}let Vi_1: bitstring = makeV(sharedS,Dui_1,Y_1,PIDrec,T2_1,CT2_1) in
+    {51}out(c, (Vi_1,CT2_1,Y_1,T2_1))
+)
+
+--  Process 1 (that is, process 0, with let moved downwards):
+(
+    {1}!
+    {2}in(c_reg, uid: id);
+    {3}new aui: scalar;
+    {6}let deltai: delta = GenD(Bioi) in
+    {4}let Aui: point = pk(aui) in
+    {5}let Cui: bitstring = cred(uid,Aui,skT) in
+    {8}let Bui: bitstring = senc(Cui,delta_key(deltai)) in
+    {7}let taui: tau = GenT(Bioi) in
+    {9}out(c_reg, (Aui,Bui,taui))
+) | (
+    {10}!
+    {11}out(c_reg, IDi);
+    {12}in(c_reg, (Aui_1: point,Bui_1: bitstring,taui_1: tau));
+    {15}new PIDi: pid;
+    {16}new dui: scalar;
+    {17}new x: scalar;
+    {18}new T1: timestamp;
+    {27}event user_begin(PIDi,Wi);
+    {23}let X: point = makeX(x,Wi) in
+    {22}let alpha: bucket = H_short(Wi) in
+    {25}let k_ct1: key = H_msg(pack_ct1(dh(dui,pk(skS)),T1,alpha,X)) in
+    {26}let CT1: bitstring = senc(pid_to_bits(PIDi),k_ct1) in
+    {21}let Dui: point = pk(dui) in
+    {13}let deltai_1: delta = Rep(Bioi,taui_1) in
+    {14}let Cui_1: bitstring = sdec(Bui_1,delta_key(deltai_1)) in
+    {20}let Cstar: bitstring = transC(Cui_1,IDi,PIDi) in
+    {19}let Astar: point = transA(Aui_1,IDi,PIDi) in
+    {24}let Fui: bitstring = makeF(Astar,Dui,PIDi,T1,alpha,X,Cstar,dui) in
+    {28}out(c, (Astar,Dui,Fui,CT1,alpha,X,T1));
+    {29}in(c, (Vi: bitstring,CT2: bitstring,Y: point,T2: timestamp));
+    {30}let sharedU: point = dh(dui,Y) in
+    {31}if (checkV(sharedU,Dui,Y,PIDi,T2,CT2,Vi) = ok) then
+    {32}let keyU: key = qkey(X,Y,Wi) in
+    {33}let DP: report = rdec(CT2,PRG(keyU)) in
+    {34}event user_accept_server(PIDi,Wi,DP)
+) | (
+    {35}!
+    {36}in(c, (Astar_1: point,Dui_1: point,Fui_1: bitstring,CT1_1: bitstring,alpha_1: bucket,X_1: point,T1_1: timestamp));
+    {37}let k_ct1_1: key = H_msg(pack_ct1(dh(skS,Dui_1),T1_1,alpha_1,X_1)) in
+    {38}let PIDbits: bitstring = sdec(CT1_1,k_ct1_1) in
+    {39}let PIDrec: pid = bits_to_pid(PIDbits) in
+    {40}let Cstar_rec: bitstring = transC(cred(IDi,Astar_1,skT),IDi,PIDrec) in
+    {41}if (checkF(Astar_1,Dui_1,PIDrec,T1_1,alpha_1,X_1,Cstar_rec,Fui_1) = ok) then
+    {42}event server_accept_user(PIDrec,Wi);
+    {43}new y: scalar;
+    {44}new T2_1: timestamp;
+    {48}event server_begin(PIDrec,Wi);
+    {49}let sharedS: point = dh(y,Dui_1) in
+    {45}let Y_1: point = pk(y) in
+    {46}let keyS: key = qkey(X_1,Y_1,Wi) in
+    {47}let CT2_1: bitstring = renc(Dj,PRG(keyS)) in
+    {50}let Vi_1: bitstring = makeV(sharedS,Dui_1,Y_1,PIDrec,T2_1,CT2_1) in
+    {51}out(c, (Vi_1,CT2_1,Y_1,T2_1))
+)
+
+-- Query not attacker(IDi[]) in process 1.
+Translating the process into Horn clauses...
+select mess(c_reg[],uid_1)/-5000
+Completing...
+Starting query not attacker(IDi[])
+RESULT not attacker(IDi[]) is true.
+-- Query not attacker(Wi[]) in process 1.
+Translating the process into Horn clauses...
+select mess(c_reg[],uid_1)/-5000
+Completing...
+Starting query not attacker(Wi[])
+RESULT not attacker(Wi[]) is true.
+-- Query not attacker(Dj[]) in process 1.
+Translating the process into Horn clauses...
+select mess(c_reg[],uid_1)/-5000
+Completing...
+Starting query not attacker(Dj[])
+RESULT not attacker(Dj[]) is true.
+-- Query event(server_accept_user(p,w)) ==> event(user_begin(p,w)) in process 1.
+Translating the process into Horn clauses...
+select mess(c_reg[],uid_1)/-5000
+Completing...
+Starting query event(server_accept_user(p,w)) ==> event(user_begin(p,w))
+RESULT event(server_accept_user(p,w)) ==> event(user_begin(p,w)) is true.
+-- Query event(user_accept_server(p,w,r)) ==> event(server_begin(p,w)) in process 1.
+Translating the process into Horn clauses...
+select mess(c_reg[],uid_1)/-5000
+Completing...
+Starting query event(user_accept_server(p,w,r)) ==> event(server_begin(p,w))
+RESULT event(user_accept_server(p,w,r)) ==> event(server_begin(p,w)) is true.
+
+--------------------------------------------------------------
+Verification summary:
+
+Query not attacker(IDi[]) is true.
+
+Query not attacker(Wi[]) is true.
+
+Query not attacker(Dj[]) is true.
+
+Query event(server_accept_user(p,w)) ==> event(user_begin(p,w)) is true.
+
+Query event(user_accept_server(p,w,r)) ==> event(server_begin(p,w)) is true.
+
+--------------------------------------------------------------
+

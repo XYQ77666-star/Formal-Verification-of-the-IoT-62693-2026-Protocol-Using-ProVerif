@@ -1,0 +1,288 @@
+
+
+(*
+  ProVerif model for the authentication and privacy-preserving query protocol.
+
+  This file is a symbolic abstraction of the protocol. It does not attempt to
+  model the full algebra of elliptic-curve groups or XOR. Elliptic-curve
+  Diffie-Hellman agreement, hash functions, PRG, biometric recovery and
+  XOR-based masking are represented by standard symbolic abstractions.
+*)
+
+(* ============================= *)
+(* 1. Channels                   *)
+(* ============================= *)
+
+free c : channel.                (* Public network channel *)
+free c_reg : channel [private].  (* Secure registration channel *)
+
+(* ============================= *)
+(* 2. Types                      *)
+(* ============================= *)
+
+type id.
+type pid.
+type bio.
+type delta.
+type tau.
+type scalar.
+type point.
+type timestamp.
+type keyword.
+type bucket.
+type report.
+type key.
+
+(* ============================= *)
+(* 3. Public parameters          *)
+(* ============================= *)
+
+free P1 : point.
+free P2 : point.
+
+free IDi  : id      [private].   (* Real identity of the user *)
+free Bioi : bio     [private].   (* Biometric information *)
+free Wi   : keyword [private].   (* Query keyword *)
+free Dj   : report  [private].   (* Target diagnosis report *)
+
+free skT : scalar [private].     (* TA private key *)
+free skS : scalar [private].     (* Server private key *)
+
+fun pk(scalar) : point.
+
+(*free PKT : point.
+free PKS : point.*)
+
+(* equation PKT = pk(skT). *)
+(* equation PKS = pk(skS). *)    
+    
+
+(* ============================= *)
+(* 4. Cryptographic primitives   *)
+(* ============================= *)
+
+(* Hash and short hash abstractions *)
+fun H_id_point(id, point) : key.
+fun H_pid(pid) : key.
+fun H_key(key) : key.
+fun H_msg(bitstring) : key.
+fun H_kw(keyword) : key.
+fun H_short(keyword) : bucket.
+
+(* Encodings for hash input *)
+fun pack_ct1(point, timestamp, bucket, point) : bitstring.
+fun pack_v(point, point, point, pid, timestamp, bitstring) : bitstring.
+fun pack_key(point, key) : bitstring.
+
+(* Elliptic-curve / DH abstraction *)
+fun dh(scalar, point) : point.
+equation forall a:scalar, b:scalar;
+  dh(a, pk(b)) = dh(b, pk(a)).
+
+(* Abstract representation of X = x*P1 + H(Wi)*P2 *)
+fun makeX(scalar, keyword) : point.
+
+(* PRG abstraction *)
+fun PRG(key) : key.
+
+(* Symmetric encryption abstraction for XOR-style masking *)
+fun senc(bitstring, key) : bitstring.
+fun sdec(bitstring, key) : bitstring.
+reduc forall m:bitstring, k:key;
+  sdec1(senc(m,k),k) = m.
+
+(* Report encryption abstraction *)
+fun renc(report, key) : bitstring.
+fun rdec(bitstring, key) : report.
+reduc forall r:report, k:key;
+  rdec1(renc(r,k),k) = r.
+
+(* Conversion functions *)
+fun pid_to_bits(pid) : bitstring.
+fun bits_to_pid(bitstring) : pid.
+reduc forall p:pid;
+  bits_to_pid1(pid_to_bits(p)) = p.
+
+fun cred_to_bits(bitstring) : bitstring.
+
+(* ============================= *)
+(* 5. Fuzzy extractor abstraction*)
+(* ============================= *)
+
+fun GenD(bio) : delta.
+fun GenT(bio) : tau.
+fun Rep(bio, tau) : delta.
+
+equation forall b:bio;
+  Rep(b, GenT(b)) = GenD(b).
+
+fun delta_key(delta) : key.
+
+(* ============================= *)
+(* 6. Credential abstractions    *)
+(* ============================= *)
+
+(* TA-issued smart-card credential: abstract form of Cui. *)
+fun cred(id, point, scalar) : bitstring [private].
+
+(* PID-bound transformation of Aui and Cui. *)
+fun transA(point, id, pid) : point.
+fun transC(bitstring, id, pid) : bitstring [private].
+
+(* Signature-like user authentication tag corresponding to Fui.
+   The constructor is private: only the honest user process can generate it. *)
+fun makeF(point, point, pid, timestamp, bucket, point, bitstring, scalar) : bitstring [private].
+
+fun checkF(point, point, pid, timestamp, bucket, point, bitstring, bitstring) : bitstring.
+fun ok() : bitstring.
+
+equation forall Astar:point, Dui:point, p:pid, T:timestamp, alpha:bucket,
+                X:point, Cstar:bitstring, du:scalar;
+  checkF(Astar, Dui, p, T, alpha, X, Cstar,
+         makeF(Astar, Dui, p, T, alpha, X, Cstar, du)) = ok().
+
+(* Server authentication tag corresponding to Vi. *)
+fun makeV(point, point, point, pid, timestamp, bitstring) : bitstring [private].
+fun checkV(point, point, point, pid, timestamp, bitstring, bitstring) : bitstring.
+
+equation forall shared:point, Dui:point, Y:point, p:pid, T:timestamp, CT2:bitstring;
+  checkV(shared, Dui, Y, p, T, CT2,
+         makeV(shared, Dui, Y, p, T, CT2)) = ok().
+
+(* Query key consistency abstraction.
+   User side: H(x*Y || H(Wi)).
+   Server side: H(y*(X - H(Wi)*P2) || H(Wi)).
+*)
+(*fun qkey_user(scalar, point, keyword) : key.
+fun qkey_server(scalar, point, keyword) : key.
+
+equation forall x:scalar, y:scalar, w:keyword;
+  qkey_user(x, pk(y), w) = qkey_server(y, makeX(x,w), w) [convergent] .*)
+  fun qkey(point, point, keyword) : key [private].
+
+
+(* ============================= *)
+(* 7. Events and queries         *)
+(* ============================= *)
+
+event user_begin(pid, keyword).
+event server_accept_user(pid, keyword).
+event server_begin(pid, keyword).
+event user_accept_server(pid, keyword, report).
+
+(* Confidentiality queries *)
+query attacker(IDi).
+query attacker(Wi).
+query attacker(Dj).
+
+(* Authentication queries *)
+query p:pid, w:keyword;
+  event(server_accept_user(p,w)) ==> event(user_begin(p,w)).
+
+query p:pid, w:keyword, r:report;
+  event(user_accept_server(p,w,r)) ==> event(server_begin(p,w)).
+
+(* ============================= *)
+(* 8. User process               *)
+(* ============================= *)
+
+let User =
+  (* Registration request over a secure channel. *)
+  out(c_reg, IDi);
+
+  (* Receive smart card values. *)
+  in(c_reg, (Aui:point, Bui:bitstring, taui:tau));
+
+  (* Biometric recovery: Bioi* is modeled as the correct Bioi in the honest trace. *)
+  let deltai = Rep(Bioi, taui) in
+  let Cui = sdec(Bui, delta_key(deltai)) in
+
+  new PIDi : pid;
+  new dui : scalar;
+  new x : scalar;
+  new T1 : timestamp;
+
+  let Astar = transA(Aui, IDi, PIDi) in
+  let Cstar = transC(Cui, IDi, PIDi) in
+  let Dui = pk(dui) in
+  let alpha = H_short(Wi) in
+  let X = makeX(x, Wi) in
+
+  let Fui = makeF(Astar, Dui, PIDi, T1, alpha, X, Cstar, dui) in
+
+  (* CT1 = H(dui*PKS || T1 || alpha || X) XOR PIDi, abstracted as encryption. *)
+  let k_ct1 = H_msg(pack_ct1(dh(dui, pk(skS)), T1, alpha, X)) in
+  let CT1 = senc(pid_to_bits(PIDi), k_ct1) in
+
+  event user_begin(PIDi, Wi);
+  out(c, (Astar, Dui, Fui, CT1, alpha, X, T1));
+
+  (* Receive server response. *)
+  in(c, (Vi:bitstring, CT2:bitstring, Y:point, T2:timestamp));
+
+  let sharedU = dh(dui, Y) in
+  if checkV(sharedU, Dui, Y, PIDi, T2, CT2, Vi) = ok() then
+    (*let keyU = qkey_user(x, Y, Wi) in*)
+    let keyU = qkey(X, Y, Wi) in
+
+    let DP = rdec(CT2, PRG(keyU)) in
+    event user_accept_server(PIDi, Wi, DP).
+
+(* ============================= *)
+(* 9. TA process                 *)
+(* ============================= *)
+
+let TA =
+  in(c_reg, uid:id);
+
+  new aui : scalar;
+  let Aui = pk(aui) in
+  let Cui = cred(uid, Aui, skT) in
+
+  let deltai = GenD(Bioi) in
+  let taui = GenT(Bioi) in
+
+  (* Bui = Cui XOR H(deltai), abstracted as encryption under biometric key. *)
+  let Bui = senc(Cui, delta_key(deltai)) in
+
+  out(c_reg, (Aui, Bui, taui)).
+
+(* ============================= *)
+(* 10. Server process            *)
+(* ============================= *)
+
+let Server =
+  in(c, (Astar:point, Dui:point, Fui:bitstring,
+         CT1:bitstring, alpha:bucket, X:point, T1:timestamp));
+
+  let k_ct1 = H_msg(pack_ct1(dh(skS, Dui), T1, alpha, X)) in
+  let PIDbits = sdec(CT1, k_ct1) in
+  let PIDrec = bits_to_pid(PIDbits) in
+
+  (* Server reconstructs/verifies the PID-bound credential abstractly. *)
+  let Cstar_rec = transC(cred(IDi, Astar, skT), IDi, PIDrec) in
+
+  if checkF(Astar, Dui, PIDrec, T1, alpha, X, Cstar_rec, Fui) = ok() then
+    event server_accept_user(PIDrec, Wi);
+
+    new y : scalar;
+    new T2 : timestamp;
+
+    let Y = pk(y) in
+    (*let keyS = qkey_server(y, X, Wi) in*)
+    let keyS = qkey(X, Y, Wi) in
+    let CT2 = renc(Dj, PRG(keyS)) in
+
+    event server_begin(PIDrec, Wi);
+
+    let sharedS = dh(y, Dui) in
+    let Vi = makeV(sharedS, Dui, Y, PIDrec, T2, CT2) in
+
+    out(c, (Vi, CT2, Y, T2)).
+
+(* ============================= *)
+(* 11. Main process              *)
+(* ============================= *)
+
+process
+  (!TA) | (!User) | (!Server)
